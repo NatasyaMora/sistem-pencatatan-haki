@@ -12,18 +12,8 @@ class Haki extends Model
 {
     use HasFactory;
 
-    /**
-     * Tabel yang digunakan oleh model ini.
-     *
-     * @var string
-     */
     protected $table = 'hakis';
 
-    /**
-     * Atribut yang dapat diisi secara massal (mass assignable).
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'user_id',
         'jenis_haki_id',
@@ -39,13 +29,12 @@ class Haki extends Model
         'file_sertifikat',
         'status',
         'is_public',
+        'verification_status',
+        'verified_by',
+        'verified_at',
+        'rejection_reason',
     ];
 
-    /**
-     * Cast tipe data atribut.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -53,52 +42,40 @@ class Haki extends Model
             'tanggal_kadaluarsa' => 'date',
             'tahun' => 'integer',
             'is_public' => 'boolean',
+            'verified_at' => 'datetime',
         ];
     }
 
-    /**
-     * Relasi ke pemilik HAKI (BelongsTo).
-     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    /**
-     * Relasi ke Jenis HAKI (BelongsTo).
-     */
+    public function verifier(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'verified_by');
+    }
+
     public function jenisHaki(): BelongsTo
     {
         return $this->belongsTo(JenisHaki::class, 'jenis_haki_id');
     }
 
-    /**
-     * Relasi ke Fakultas (BelongsTo).
-     */
     public function faculty(): BelongsTo
     {
         return $this->belongsTo(Faculty::class, 'faculty_id');
     }
 
-    /**
-     * Relasi ke Program Studi (BelongsTo).
-     */
     public function studyProgram(): BelongsTo
     {
         return $this->belongsTo(StudyProgram::class, 'study_program_id');
     }
 
-    /**
-     * Relasi ke riwayat pengajuan perpanjangan HAKI (HasMany).
-     */
     public function renewalRequests(): HasMany
     {
         return $this->hasMany(RenewalRequest::class);
     }
 
-    /**
-     * Scope untuk pencarian judul_haki.
-     */
     public function scopeSearch(Builder $query, ?string $keyword): Builder
     {
         if ($keyword) {
@@ -108,9 +85,6 @@ class Haki extends Model
         return $query;
     }
 
-    /**
-     * Scope untuk filter jenis_haki.
-     */
     public function scopeJenis(Builder $query, ?string $jenis): Builder
     {
         if ($jenis) {
@@ -120,9 +94,6 @@ class Haki extends Model
         return $query;
     }
 
-    /**
-     * Scope untuk filter tahun.
-     */
     public function scopeTahun(Builder $query, ?int $tahun): Builder
     {
         if ($tahun) {
@@ -132,18 +103,11 @@ class Haki extends Model
         return $query;
     }
 
-    /**
-     * Scope untuk filter status is_public.
-     */
     public function scopePublic(Builder $query, bool $isPublic = true): Builder
     {
         return $query->where('is_public', $isPublic);
     }
 
-    /**
-     * Sinkronisasi status HAKI yang sudah melewati tanggal kedaluwarsa
-     * atau tidak memiliki tanggal kedaluwarsa.
-     */
     public static function syncExpiredStatuses(): int
     {
         $today = now('Asia/Jakarta')->toDateString();

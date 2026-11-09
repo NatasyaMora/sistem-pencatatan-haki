@@ -42,9 +42,7 @@
             min-height: 100vh;
         }
 
-        /* =========================
-           NAVBAR
-        ========================= */
+        /* NAVBAR */
         .navbar-custom {
             background: rgba(255, 255, 255, 0.94);
             border-bottom: 1px solid #e5edfa;
@@ -91,9 +89,7 @@
             transform: translateY(-1px);
         }
 
-        /* =========================
-           HERO / BANNER KAMPUS
-        ========================= */
+        /* HERO / BANNER KAMPUS */
         .hero-section {
             position: relative;
             overflow: hidden;
@@ -171,9 +167,7 @@
             max-width: 800px;
         }
 
-        /* =========================
-           STATISTICS
-        ========================= */
+        /* STATISTICS */
         .stat-card {
             height: 100%;
             position: relative;
@@ -183,12 +177,32 @@
             border-radius: 18px;
             padding: 19px;
             box-shadow: 0 4px 14px rgba(35, 84, 155, 0.06);
-            transition: transform 0.2s, box-shadow 0.2s;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
         }
 
         .stat-card:hover {
             transform: translateY(-3px);
             box-shadow: 0 8px 20px rgba(35, 84, 155, 0.1);
+            border-color: #b6cff5;
+        }
+
+        /* Membuat kartu statistik menjadi tautan */
+        .stat-card-link {
+            display: block;
+            height: 100%;
+            color: inherit;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        .stat-card-link:focus-visible {
+            outline: 3px solid rgba(23, 101, 220, 0.45);
+            outline-offset: 4px;
+            border-radius: 18px;
+        }
+
+        .stat-card-link:active {
+            transform: scale(0.99);
         }
 
         .stat-card::after {
@@ -201,6 +215,7 @@
             border-radius: 60% 40% 0 0;
             background: linear-gradient(135deg, rgba(88, 155, 255, 0.04), rgba(88, 155, 255, 0.22));
             transform: rotate(-15deg);
+            pointer-events: none;
         }
 
         .stat-icon {
@@ -238,9 +253,7 @@
             line-height: 1.2;
         }
 
-        /* =========================
-           CHART CARDS
-        ========================= */
+        /* CHART CARDS */
         .chart-card {
             height: 100%;
             background: white;
@@ -265,19 +278,21 @@
             color: #174a9e;
         }
 
-        .faculty-chart-layout {
-            display: grid;
-            grid-template-columns: minmax(180px, 0.85fr) minmax(230px, 1.15fr);
+        .faculty-chart-layout,
+        .jenis-chart-layout {
+            display: flex;
+            flex-direction: column;
             align-items: center;
-            gap: 20px;
+            gap: 16px;
         }
 
         .donut-container {
             width: 100%;
-            max-width: 245px;
-            height: 235px;
-            margin: auto;
+            max-width: 180px;
+            height: 180px;
+            margin: 0 auto;
             position: relative;
+            flex-shrink: 0;
         }
 
         .donut-center {
@@ -291,13 +306,13 @@
         }
 
         .donut-center strong {
-            font-size: 1.9rem;
+            font-size: 1.5rem;
             font-weight: 800;
             color: #143877;
         }
 
         .donut-center span {
-            font-size: 0.85rem;
+            font-size: 0.78rem;
             color: #183b79;
         }
 
@@ -333,7 +348,7 @@
         }
 
         .program-chart-container {
-            height: 290px;
+            height: 220px;
             position: relative;
         }
 
@@ -352,9 +367,7 @@
             margin-bottom: 10px;
         }
 
-        /* =========================
-           INFORMATION CARDS
-        ========================= */
+        /* INFORMATION CARDS */
         .info-card {
             position: relative;
             min-height: 178px;
@@ -434,17 +447,13 @@
             color: rgba(255, 255, 255, 0.1);
         }
 
-        /* =========================
-           FOOTER
-        ========================= */
+        /* FOOTER */
         footer {
             color: #7889a6;
             font-size: 0.8rem;
         }
 
-        /* =========================
-           RESPONSIVE
-        ========================= */
+        /* RESPONSIVE */
         @media (max-width: 767px) {
             .hero-section {
                 padding: 24px 20px;
@@ -481,10 +490,6 @@
                 font-size: 1.7rem;
             }
 
-            .faculty-chart-layout {
-                grid-template-columns: 1fr;
-            }
-
             .legend-item {
                 font-size: 0.75rem;
             }
@@ -502,9 +507,7 @@
 
 <body class="d-flex flex-column min-vh-100">
 
-    <!-- =========================
-         NAVBAR
-    ========================= -->
+    <!-- NAVBAR -->
     <nav class="navbar navbar-expand-lg navbar-custom sticky-top">
         <div class="container py-2">
 
@@ -565,9 +568,7 @@
         </div>
     </nav>
 
-    <!-- =========================
-         HERO / BANNER KAMPUS
-    ========================= -->
+    <!-- HERO / BANNER KAMPUS -->
     <header class="container mt-4 mb-4">
 
         <div class="hero-section">
@@ -599,15 +600,17 @@
 
     <main class="container mb-5">
 
-        <!-- =========================
-             STATISTIK DASHBOARD
-        ========================= -->
+        <!-- STATISTIK DASHBOARD -->
         <section class="row g-3 mb-4">
 
             <!-- TOTAL DATA HAKI -->
             <div class="col-12 col-sm-6 col-xl-3">
 
-                <div class="stat-card">
+                <a
+                    href="{{ route('public.haki.index') }}"
+                    class="stat-card stat-card-link"
+                    aria-label="Lihat seluruh data HAKI publik"
+                >
 
                     <div class="d-flex align-items-center gap-3">
 
@@ -627,14 +630,18 @@
 
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
             <!-- JENIS HAKI -->
             <div class="col-12 col-sm-6 col-xl-3">
 
-                <div class="stat-card">
+                <a
+                    href="{{ route('public.haki.index', ['focus' => 'jenis_haki_id']) }}"
+                    class="stat-card stat-card-link"
+                    aria-label="Lihat daftar HAKI dan filter berdasarkan jenis"
+                >
 
                     <div class="d-flex align-items-center gap-3">
 
@@ -654,14 +661,18 @@
 
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
             <!-- FAKULTAS -->
             <div class="col-12 col-sm-6 col-xl-3">
 
-                <div class="stat-card">
+                <a
+                    href="{{ route('public.haki.index', ['focus' => 'faculty_id']) }}"
+                    class="stat-card stat-card-link"
+                    aria-label="Lihat daftar HAKI dan filter berdasarkan fakultas"
+                >
 
                     <div class="d-flex align-items-center gap-3">
 
@@ -681,14 +692,18 @@
 
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
             <!-- JURUSAN -->
             <div class="col-12 col-sm-6 col-xl-3">
 
-                <div class="stat-card">
+                <a
+                    href="{{ route('public.haki.index', ['focus' => 'study_program_id']) }}"
+                    class="stat-card stat-card-link"
+                    aria-label="Lihat daftar HAKI dan filter berdasarkan program studi"
+                >
 
                     <div class="d-flex align-items-center gap-3">
 
@@ -708,19 +723,17 @@
 
                     </div>
 
-                </div>
+                </a>
 
             </div>
 
         </section>
 
-        <!-- =========================
-             GRAFIK STATISTIK
-        ========================= -->
+        <!-- GRAFIK STATISTIK -->
         <section class="row g-3 mb-4">
 
             <!-- STATISTIK PER FAKULTAS -->
-            <div class="col-12 col-xl-6">
+            <div class="col-12 col-md-6 col-xl-4">
 
                 <div class="chart-card">
 
@@ -822,7 +835,7 @@
             </div>
 
             <!-- STATISTIK PER JURUSAN -->
-            <div class="col-12 col-xl-6">
+            <div class="col-12 col-md-6 col-xl-4">
 
                 <div class="chart-card">
 
@@ -859,11 +872,112 @@
 
             </div>
 
+            <!-- STATISTIK BERDASARKAN JENIS HAKI -->
+            <div class="col-12 col-md-6 col-xl-4">
+
+                <div class="chart-card">
+
+                    <h5 class="section-title">
+                        <i class="bi bi-stack"></i>
+                        Statistik HAKI berdasarkan Jenis
+                    </h5>
+
+                    @if ($jenisHakiStats->isNotEmpty())
+
+                        @php
+                            $totalHakiJenis = $jenisHakiStats->sum('total_haki');
+                            $jenisColors = [
+                                '#1765dc',
+                                '#2aa994',
+                                '#f59e0b',
+                                '#8b5cf6',
+                                '#0284c7',
+                                '#ec4899',
+                                '#6366f1',
+                                '#14b8a6',
+                            ];
+                        @endphp
+
+                        <div class="jenis-chart-layout">
+
+                            <div class="donut-container">
+
+                                <canvas id="jenisHakiChart"></canvas>
+
+                                <div class="donut-center">
+                                    <strong>
+                                        {{ number_format($totalHakiJenis, 0, ',', '.') }}
+                                    </strong>
+
+                                    <span>
+                                        Total HAKI
+                                    </span>
+                                </div>
+
+                            </div>
+
+                            <div class="legend-list">
+
+                                @foreach ($jenisHakiStats as $index => $jenis)
+
+                                    @php
+                                        $percentage = $totalHakiJenis > 0
+                                            ? ($jenis->total_haki / $totalHakiJenis) * 100
+                                            : 0;
+                                    @endphp
+
+                                    <div class="legend-item">
+
+                                        <span
+                                            class="legend-dot"
+                                            style="background-color: {{ $jenisColors[$index % count($jenisColors)] }};">
+                                        </span>
+
+                                        <span class="legend-name">
+                                            {{ $jenis->nama }}
+                                        </span>
+
+                                        <span class="legend-count">
+                                            {{ $jenis->total_haki }}
+                                        </span>
+
+                                        <span class="legend-percent">
+                                            {{ number_format($percentage, 1, ',', '.') }}%
+                                        </span>
+
+                                    </div>
+
+                                @endforeach
+
+                            </div>
+
+                        </div>
+
+                    @else
+
+                        <div class="empty-chart">
+
+                            <i class="bi bi-pie-chart"></i>
+
+                            <strong>
+                                Belum ada data statistik jenis HAKI.
+                            </strong>
+
+                            <small>
+                                Data akan muncul setelah HAKI dipublikasikan.
+                            </small>
+
+                        </div>
+
+                    @endif
+
+                </div>
+
+            </div>
+
         </section>
 
-        <!-- =========================
-             INFORMASI HAKIKU
-        ========================= -->
+        <!-- INFORMASI HAKIKU -->
         <section class="row g-3">
 
             <!-- APA ITU HAKI -->
@@ -964,9 +1078,7 @@
 
     </main>
 
-    <!-- =========================
-         FOOTER
-    ========================= -->
+    <!-- FOOTER -->
     <footer class="mt-auto py-4 text-center">
 
         <div class="container">
@@ -981,9 +1093,7 @@
     <!-- Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    <!-- =========================
-         CHART CONFIGURATION
-    ========================= -->
+    <!-- CHART CONFIGURATION -->
     <script>
         Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
         Chart.defaults.color = '#234477';
@@ -993,6 +1103,9 @@
 
         const programLabels = @json($studyProgramStats->pluck('nama')->values());
         const programValues = @json($studyProgramStats->pluck('total_haki')->values());
+
+        const jenisLabels = @json($jenisHakiStats->pluck('nama')->values());
+        const jenisValues = @json($jenisHakiStats->pluck('total_haki')->values());
 
         const chartColors = [
             '#234b95',
@@ -1118,6 +1231,65 @@
                             }
                         }
 
+                    }
+
+                }
+
+            });
+
+        }
+
+        // Diagram donat jenis HAKI
+        const jenisCanvas = document.getElementById('jenisHakiChart');
+
+        if (jenisCanvas && jenisValues.length > 0) {
+
+            const jenisPalette = [
+                '#1765dc',
+                '#2aa994',
+                '#f59e0b',
+                '#8b5cf6',
+                '#0284c7',
+                '#ec4899',
+                '#6366f1',
+                '#14b8a6'
+            ];
+
+            const jenisColors = jenisValues.map((_, i) => jenisPalette[i % jenisPalette.length]);
+
+            new Chart(jenisCanvas, {
+
+                type: 'doughnut',
+
+                data: {
+                    labels: jenisLabels,
+
+                    datasets: [{
+                        data: jenisValues,
+                        backgroundColor: jenisColors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 7
+                    }]
+                },
+
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.raw + ' HAKI';
+                                }
+                            }
+                        }
                     }
 
                 }

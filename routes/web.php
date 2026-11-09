@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AdminRenewalRequestController;
 use App\Http\Controllers\Admin\AdminStudyProgramController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\PublicDashboardController;
+use App\Http\Controllers\PublicHakiController;
 use App\Http\Controllers\User\MyHakiController;
 use App\Http\Controllers\User\RenewalRequestController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [PublicDashboardController::class, 'index'])
     ->name('public.dashboard');
+
+Route::get('/haki', [PublicHakiController::class, 'index'])
+    ->name('public.haki.index');
 
 /*
 |--------------------------------------------------------------------------
@@ -109,41 +113,69 @@ Route::middleware(['auth', 'role:admin'])
         |------------------------------------------------------------------
         */
 
+        // Daftar seluruh HAKI
         Route::get('/haki', [
             AdminHakiController::class,
             'index',
         ])->name('haki.index');
 
+        // Form edit HAKI
         Route::get('/haki/{haki}/edit', [
             AdminHakiController::class,
             'edit',
         ])->whereNumber('haki')
           ->name('haki.edit');
 
+        // Memperbarui data HAKI
         Route::put('/haki/{haki}', [
             AdminHakiController::class,
             'update',
         ])->whereNumber('haki')
           ->name('haki.update');
 
+        // Melihat sertifikat HAKI secara privat
+        Route::get('/haki/{haki}/certificate', [
+            AdminHakiController::class,
+            'certificate',
+        ])->whereNumber('haki')
+          ->name('haki.certificate');
+
+        // Detail HAKI
         Route::get('/haki/{haki}', [
             AdminHakiController::class,
             'show',
         ])->whereNumber('haki')
           ->name('haki.show');
 
+        // Menyetujui pengajuan HAKI
+        Route::post('/haki/{haki}/approve', [
+            AdminHakiController::class,
+            'approve',
+        ])->whereNumber('haki')
+          ->name('haki.approve');
+
+        // Menolak pengajuan HAKI
+        Route::post('/haki/{haki}/reject', [
+            AdminHakiController::class,
+            'reject',
+        ])->whereNumber('haki')
+          ->name('haki.reject');
+
+        // Mengubah status aktif / nonaktif HAKI
         Route::patch('/haki/{haki}/toggle-status', [
             AdminHakiController::class,
             'toggleStatus',
         ])->whereNumber('haki')
           ->name('haki.toggle-status');
 
+        // Mengaktifkan HAKI
         Route::patch('/haki/{haki}/activate', [
             AdminHakiController::class,
             'activate',
         ])->whereNumber('haki')
           ->name('haki.activate');
 
+        // Menonaktifkan HAKI
         Route::patch('/haki/{haki}/deactivate', [
             AdminHakiController::class,
             'deactivate',

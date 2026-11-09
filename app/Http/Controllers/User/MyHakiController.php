@@ -64,9 +64,6 @@ class MyHakiController extends Controller
 
     /**
      * Menampilkan detail HAKI milik pengguna yang sedang login.
-     *
-     * Pengguna hanya boleh melihat HAKI miliknya sendiri.
-     * Akses ke HAKI milik pengguna lain menghasilkan 404 (Not Found).
      */
     public function show(Request $request, int $id): View
     {
@@ -84,7 +81,8 @@ class MyHakiController extends Controller
     /**
      * Menyimpan pencatatan HAKI baru.
      *
-     * Sertifikat disimpan pada disk privat, bukan disk public.
+     * Data baru wajib menunggu verifikasi Admin.
+     * Sertifikat disimpan pada disk privat.
      */
     public function store(StoreHakiRequest $request): RedirectResponse
     {
@@ -101,12 +99,10 @@ class MyHakiController extends Controller
                 ]);
         }
 
-        // Pastikan jenis HAKI tersedia.
         $jenisHaki = JenisHaki::where('status', 'aktif')
             ->findOrFail($validated['jenis_haki_id']);
 
-        // Simpan sertifikat secara privat:
-        // storage/app/private/certificates/
+        // Simpan sertifikat secara privat.
         $filePath = $file->store('certificates', 'local');
 
         if (!$filePath) {
@@ -118,11 +114,11 @@ class MyHakiController extends Controller
                 ]);
         }
 
-        // Tentukan status dan publikasi berdasarkan tanggal kedaluwarsa.
+        // Status masa berlaku tetap dihitung otomatis.
         $today = now('Asia/Jakarta')->toDateString();
         $isActive = $validated['tanggal_kadaluarsa'] >= $today;
+
         $status = $isActive ? 'aktif' : 'nonaktif';
-        $isPublic = $isActive;
 
         try {
             Haki::create([
@@ -141,12 +137,20 @@ class MyHakiController extends Controller
                 'study_program_id' => $validated['study_program_id'],
                 'deskripsi' => $validated['deskripsi'] ?? null,
                 'file_sertifikat' => $filePath,
+
+                // Status masa berlaku.
                 'status' => $status,
-                'is_public' => $isPublic,
+
+                // Data baru belum boleh dipublikasikan.
+                'is_public' => false,
+
+                // Status verifikasi awal.
+                'verification_status' => 'menunggu',
+                'verified_by' => null,
+                'verified_at' => null,
+                'rejection_reason' => null,
             ]);
         } catch (Throwable $exception) {
-            // Hapus berkas baru apabila penyimpanan data gagal,
-            // supaya tidak meninggalkan berkas tanpa catatan HAKI.
             Storage::disk('local')->delete($filePath);
 
             throw $exception;
@@ -154,6 +158,9 @@ class MyHakiController extends Controller
 
         return redirect()
             ->route('user.haki.index')
-            ->with('success', 'Data HAKI berhasil ditambahkan.');
+            ->with(
+                'success',
+                'Data HAKI berhasil dikirim dan sedang menunggu verifikasi Admin.'
+            );
     }
 }

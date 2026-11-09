@@ -8,15 +8,15 @@ use App\Models\Haki;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class AdminHakiController extends Controller
 {
     /**
-     * Menampilkan daftar seluruh HAKI dengan pencarian,
-     * filter, dan pagination.
+     * Menampilkan daftar seluruh HAKI.
      */
     public function index(Request $request): View
     {
@@ -25,6 +25,7 @@ class AdminHakiController extends Controller
         $search = $request->query('search');
         $jenis = $request->query('jenis');
         $tahun = $request->query('tahun');
+        $verificationStatus = $request->query('verification_status');
 
         $query = Haki::with('user');
 
@@ -34,11 +35,7 @@ class AdminHakiController extends Controller
                     ->orWhere('nomor_sertifikat', 'like', '%' . $search . '%')
                     ->orWhereHas('user', function ($userQuery) use ($search) {
                         $userQuery->where('name', 'like', '%' . $search . '%')
-                            ->orWhere(
-                                'identity_number',
-                                'like',
-                                '%' . $search . '%'
-                            );
+                            ->orWhere('identity_number', 'like', '%' . $search . '%');
                     });
             });
         }
@@ -49,6 +46,28 @@ class AdminHakiController extends Controller
 
         if (!empty($tahun)) {
             $query->where('tahun', $tahun);
+        }
+
+        // Filter berdasarkan status verifikasi.
+        $allowedVerificationStatuses = [
+            'menunggu',
+            'disetujui',
+            'ditolak',
+        ];
+
+        if (
+            in_array(
+                $verificationStatus,
+                $allowedVerificationStatuses,
+                true
+            )
+        ) {
+            $query->where(
+                'verification_status',
+                $verificationStatus
+            );
+        } else {
+            $verificationStatus = null;
         }
 
         $tahunList = Haki::select('tahun')
@@ -76,21 +95,75 @@ class AdminHakiController extends Controller
             'search',
             'jenis',
             'tahun',
+            'verificationStatus',
             'tahunList',
             'jenisOptions'
         ));
     }
 
     /**
-     * Menampilkan detail HAKI untuk Admin.
+     * Menampilkan detail HAKI.
      */
     public function show(Haki $haki): View
     {
         Haki::syncExpiredStatuses();
+
         $haki->refresh();
-        $haki->load(['user', 'jenisHaki', 'faculty', 'studyProgram']);
+        $haki->load([
+            'user',
+            'jenisHaki',
+            'faculty',
+            'studyProgram',
+        ]);
 
         return view('admin.haki.show', compact('haki'));
+    }
+
+    /**
+     * Menampilkan sertifikat secara privat untuk Admin.
+     */
+    public function certificate(Haki $haki): BinaryFileResponse
+    {
+        $path = $haki->file_sertifikat;
+
+        $isAllowedPath = is_string($path)
+            && str_starts_with($path, 'certificates/')
+            && !str_contains($path, '..')
+            && !str_contains($path, '\\')
+            && !str_contains($path, "\0");
+
+        if (
+            !$isAllowedPath ||
+            !Storage::disk('local')->exists($path)
+        ) {
+            throw new NotFoundHttpException(
+                'File sertifikat tidak ditemukan.'
+            );
+        }
+
+        $mimeType = Storage::disk('local')->mimeType($path);
+
+        $allowedMimeTypes = [
+            'application/pdf',
+            'image/jpeg',
+            'image/png',
+        ];
+
+        if (!in_array($mimeType, $allowedMimeTypes, true)) {
+            throw new NotFoundHttpException(
+                'Format sertifikat tidak diizinkan.'
+            );
+        }
+
+        return response()->file(
+            Storage::disk('local')->path($path),
+            [
+                'Content-Type' => $mimeType,
+                'Content-Disposition' => 'inline; filename="' .
+                    basename($path) . '"',
+                'X-Content-Type-Options' => 'nosniff',
+            ]
+        );
     }
 
     /**
@@ -99,6 +172,7 @@ class AdminHakiController extends Controller
     public function edit(Haki $haki): View
     {
         Haki::syncExpiredStatuses();
+
         $haki->refresh();
         $haki->load('user');
 
@@ -120,8 +194,6 @@ class AdminHakiController extends Controller
 
     /**
      * Memperbarui data HAKI.
-     *
-     * Sertifikat pengganti disimpan di penyimpanan privat.
      */
     public function update(
         UpdateHakiRequest $request,
@@ -140,7 +212,6 @@ class AdminHakiController extends Controller
             'deskripsi' => $validated['deskripsi'] ?? null,
         ];
 
-        // Jika tanggal kedaluwarsa sudah lewat, otomatis nonaktifkan
         if ($validated['tanggal_kadaluarsa'] < $today) {
             $updateData['status'] = 'nonaktif';
             $updateData['is_public'] = false;
@@ -149,7 +220,6 @@ class AdminHakiController extends Controller
         $oldFilePath = $haki->file_sertifikat;
         $newFilePath = null;
 
-        // Simpan berkas pengganti di storage/app/private/certificates.
         if ($request->hasFile('file_sertifikat')) {
             $newFilePath = $request->file('file_sertifikat')
                 ->store('certificates', 'local');
@@ -167,10 +237,8 @@ class AdminHakiController extends Controller
         }
 
         try {
-            // Pemilik HAKI tidak diubah oleh proses ini.
             $haki->update($updateData);
         } catch (Throwable $exception) {
-            // Hapus berkas baru jika pembaruan database gagal.
             if ($newFilePath !== null) {
                 Storage::disk('local')->delete($newFilePath);
             }
@@ -178,9 +246,6 @@ class AdminHakiController extends Controller
             throw $exception;
         }
 
-        // Hapus berkas lama hanya setelah database berhasil diperbarui.
-        // Periksa kedua disk karena file lama mungkin berada di public,
-        // sedangkan file terbaru berada di private.
         if (
             $newFilePath !== null &&
             $oldFilePath &&
@@ -195,43 +260,107 @@ class AdminHakiController extends Controller
     }
 
     /**
+     * Menyetujui pengajuan HAKI.
+     */
+    public function approve(Haki $haki): RedirectResponse
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+
+        $isValid = $haki->tanggal_kadaluarsa
+            && $haki->tanggal_kadaluarsa->toDateString() >= $today;
+
+        $isActive = $haki->status === 'aktif';
+
+        $haki->update([
+            'verification_status' => 'disetujui',
+            'verified_by' => auth()->id(),
+            'verified_at' => now('Asia/Jakarta'),
+            'rejection_reason' => null,
+            'is_public' => $isActive && $isValid,
+        ]);
+
+        return back()->with(
+            'success',
+            $isActive && $isValid
+                ? 'Pengajuan HAKI berhasil disetujui dan dipublikasikan.'
+                : 'Pengajuan HAKI berhasil disetujui, tetapi belum dapat dipublikasikan karena status atau masa berlakunya.'
+        );
+    }
+
+    /**
+     * Menolak pengajuan HAKI.
+     */
+    public function reject(Request $request, Haki $haki): RedirectResponse
+    {
+        $validated = $request->validate([
+            'rejection_reason' => [
+                'required',
+                'string',
+                'max:2000',
+            ],
+        ], [
+            'rejection_reason.required' =>
+                'Alasan penolakan wajib diisi.',
+            'rejection_reason.max' =>
+                'Alasan penolakan maksimal 2000 karakter.',
+        ]);
+
+        $haki->update([
+            'verification_status' => 'ditolak',
+            'verified_by' => auth()->id(),
+            'verified_at' => now('Asia/Jakarta'),
+            'rejection_reason' => $validated['rejection_reason'],
+            'is_public' => false,
+        ]);
+
+        return back()->with(
+            'success',
+            'Pengajuan HAKI berhasil ditolak.'
+        );
+    }
+
+    /**
      * Mengubah status aktif / nonaktif HAKI.
      */
     public function toggleStatus(Haki $haki): RedirectResponse
     {
-        $today = now('Asia/Jakarta')->toDateString();
-
         if ($haki->status === 'aktif') {
             $haki->update([
                 'status' => 'nonaktif',
                 'is_public' => false,
             ]);
 
-            return back()->with('success', "Status HAKI '{$haki->judul_haki}' berhasil dinonaktifkan.");
+            return back()->with(
+                'success',
+                "Status HAKI '{$haki->judul_haki}' berhasil dinonaktifkan."
+            );
         }
 
-        // Jika akan diaktifkan kembali, pastikan tanggal kedaluwarsa masih berlaku
-        if (empty($haki->tanggal_kadaluarsa) || $haki->tanggal_kadaluarsa->toDateString() < $today) {
-            return back()->with('error', 'HAKI yang sudah kedaluwarsa atau belum memiliki tanggal kedaluwarsa tidak dapat diaktifkan kembali.');
-        }
-
-        $haki->update([
-            'status' => 'aktif',
-            'is_public' => true,
-        ]);
-
-        return back()->with('success', "Status HAKI '{$haki->judul_haki}' berhasil diaktifkan.");
+        return $this->activate($haki);
     }
 
     /**
-     * Mengaktifkan HAKI yang belum kedaluwarsa.
+     * Mengaktifkan HAKI yang sudah disetujui dan belum kedaluwarsa.
      */
     public function activate(Haki $haki): RedirectResponse
     {
+        if ($haki->verification_status !== 'disetujui') {
+            return back()->with(
+                'error',
+                'HAKI harus disetujui terlebih dahulu sebelum dapat diaktifkan.'
+            );
+        }
+
         $today = now('Asia/Jakarta')->toDateString();
 
-        if (empty($haki->tanggal_kadaluarsa) || $haki->tanggal_kadaluarsa->toDateString() < $today) {
-            return back()->with('error', 'HAKI yang sudah kedaluwarsa atau belum memiliki tanggal kedaluwarsa tidak dapat diaktifkan kembali.');
+        if (
+            empty($haki->tanggal_kadaluarsa) ||
+            $haki->tanggal_kadaluarsa->toDateString() < $today
+        ) {
+            return back()->with(
+                'error',
+                'HAKI yang sudah kedaluwarsa atau belum memiliki tanggal kedaluwarsa tidak dapat diaktifkan.'
+            );
         }
 
         $haki->update([
@@ -239,7 +368,10 @@ class AdminHakiController extends Controller
             'is_public' => true,
         ]);
 
-        return back()->with('success', "Status HAKI '{$haki->judul_haki}' berhasil diaktifkan.");
+        return back()->with(
+            'success',
+            "Status HAKI '{$haki->judul_haki}' berhasil diaktifkan."
+        );
     }
 
     /**
@@ -252,7 +384,10 @@ class AdminHakiController extends Controller
             'is_public' => false,
         ]);
 
-        return back()->with('success', "Status HAKI '{$haki->judul_haki}' berhasil dinonaktifkan.");
+        return back()->with(
+            'success',
+            "Status HAKI '{$haki->judul_haki}' berhasil dinonaktifkan."
+        );
     }
 
     /**
@@ -260,7 +395,6 @@ class AdminHakiController extends Controller
      */
     private function deleteOldCertificate(string $path): void
     {
-        // Batasi penghapusan pada direktori sertifikat yang dikenal.
         $allowed = str_starts_with($path, 'certificates/')
             && !str_contains($path, '..')
             && !str_contains($path, '\\')

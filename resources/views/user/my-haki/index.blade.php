@@ -6,11 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HAKI Saya - HAKIKU</title>
 
-    <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -135,7 +133,6 @@
     <!-- Main Content -->
     <main class="container my-4">
 
-        <!-- Flash Notification: Error -->
         @if (session('error'))
             <div class="alert alert-danger alert-dismissible fade show border-0 rounded-3 mb-4"
                  role="alert">
@@ -149,7 +146,6 @@
             </div>
         @endif
 
-        <!-- Flash Notification: Success -->
         @if (session('success'))
             <div class="alert alert-success alert-dismissible fade show border-0 rounded-3 mb-4"
                  role="alert">
@@ -199,7 +195,7 @@
             </div>
         </div>
 
-        <!-- Section Header & Tombol Aksi -->
+        <!-- Section Header -->
         <div class="section-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
             <div>
                 <h4 class="fw-bold mb-0">Daftar HAKI Saya</h4>
@@ -235,7 +231,8 @@
                             <th scope="col">Nomor Sertifikat</th>
                             <th scope="col">Tanggal Terbit</th>
                             <th scope="col">Tanggal Kedaluwarsa</th>
-                            <th scope="col" class="text-center">Status HAKI</th>
+                            <th scope="col" class="text-center">Status Verifikasi</th>
+                            <th scope="col" class="text-center">Status Masa Berlaku</th>
                             <th scope="col" class="text-center">Aksi</th>
                         </tr>
                     </thead>
@@ -282,6 +279,39 @@
                                         : '-' }}
                                 </td>
 
+                                <!-- Status Verifikasi -->
+                                <td class="text-center">
+                                    @if($haki->verification_status === 'menunggu')
+                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning-subtle px-3 py-2 rounded-pill text-nowrap">
+                                            <i class="bi bi-clock-history me-1"></i>
+                                            Menunggu Verifikasi
+                                        </span>
+                                    @elseif($haki->verification_status === 'disetujui')
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2 rounded-pill">
+                                            <i class="bi bi-check-circle me-1"></i>
+                                            Disetujui
+                                        </span>
+                                    @elseif($haki->verification_status === 'ditolak')
+                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle px-3 py-2 rounded-pill">
+                                            <i class="bi bi-x-circle me-1"></i>
+                                            Ditolak
+                                        </span>
+
+                                        @if($haki->rejection_reason)
+                                            <div class="small text-danger mt-2"
+                                                 style="max-width: 220px;">
+                                                <strong>Alasan:</strong>
+                                                {{ $haki->rejection_reason }}
+                                            </div>
+                                        @endif
+                                    @else
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border px-3 py-2 rounded-pill">
+                                            Belum diketahui
+                                        </span>
+                                    @endif
+                                </td>
+
+                                <!-- Status Masa Berlaku -->
                                 <td class="text-center">
                                     @if($haki->status === 'aktif')
                                         <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2 rounded-pill">
@@ -296,7 +326,7 @@
                                     @endif
                                 </td>
 
-                                <!-- Aksi: Tombol Detail & Tombol Ajukan Pembaruan -->
+                                <!-- Aksi -->
                                 <td class="text-center">
                                     <div class="d-flex justify-content-center align-items-center gap-1">
                                         <a href="{{ route('user.haki.show', $haki->id) }}"
@@ -315,7 +345,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center py-5">
+                                <td colspan="9" class="text-center py-5">
                                     <div class="py-4">
                                         <i class="bi bi-folder2-open fs-1 text-secondary opacity-50 d-block mb-2"></i>
 

@@ -5,11 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Admin - HAKIKU</title>
 
-    <!-- Bootstrap 5 CSS & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -38,11 +36,17 @@
             border-radius: 1rem;
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
             background: #ffffff;
-            transition: transform 0.2s ease;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
         .stat-card:hover {
             transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .pending-card {
+            border: 1px solid #fed7aa;
+            background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
         }
 
         .stat-icon {
@@ -62,6 +66,13 @@
 
         .quick-action {
             min-width: 190px;
+        }
+
+        .pending-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+            height: 100%;
         }
 
         @media (max-width: 991.98px) {
@@ -115,7 +126,6 @@
 
         <div class="collapse navbar-collapse" id="navbarNav">
 
-            <!-- Menu Navigasi -->
             <ul class="navbar-nav me-auto">
                 <li class="nav-item">
                     <a class="nav-link text-secondary" href="{{ url('/') }}">
@@ -151,10 +161,17 @@
                     </a>
                 </li>
 
+                <!-- Menu Kelola HAKI dengan Badge Notifikasi -->
                 <li class="nav-item">
-                    <a class="nav-link text-secondary"
-                       href="{{ route('admin.haki.index') }}">
+                    <a class="nav-link text-secondary d-flex align-items-center gap-2"
+                       href="{{ route('admin.haki.index', ['verification_status' => 'menunggu']) }}">
                         Kelola HAKI
+
+                        @if($pendingVerification > 0)
+                            <span class="badge bg-danger rounded-pill">
+                                {{ $pendingVerification }}
+                            </span>
+                        @endif
                     </a>
                 </li>
 
@@ -167,11 +184,8 @@
                 </li>
             </ul>
 
-            <!-- Tombol Logout saja, tanpa nama Admin -->
             <div class="navbar-logout d-flex align-items-center">
-                <form action="{{ route('logout') }}"
-                      method="POST"
-                      class="d-inline">
+                <form action="{{ route('logout') }}" method="POST" class="d-inline">
                     @csrf
 
                     <button type="submit"
@@ -195,10 +209,7 @@
             <i class="bi bi-exclamation-triangle-fill me-2"></i>
             {{ session('error') }}
 
-            <button type="button"
-                    class="btn-close"
-                    data-bs-dismiss="alert"
-                    aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
@@ -207,10 +218,7 @@
             <i class="bi bi-check-circle-fill me-2"></i>
             {{ session('success') }}
 
-            <button type="button"
-                    class="btn-close"
-                    data-bs-dismiss="alert"
-                    aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     @endif
 
@@ -235,7 +243,6 @@
                 </p>
             </div>
 
-            <!-- Tombol Pintasan -->
             <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
 
                 <a href="{{ route('admin.haki.index') }}"
@@ -261,6 +268,35 @@
     </h5>
 
     <div class="row g-4 mb-4">
+
+        <!-- Card Menunggu Verifikasi -->
+        <div class="col-md-4">
+            <a href="{{ route('admin.haki.index', ['verification_status' => 'menunggu']) }}"
+               class="pending-link">
+                <div class="card stat-card pending-card p-4 h-100">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="stat-icon bg-warning bg-opacity-25 text-warning-emphasis">
+                            <i class="bi bi-hourglass-split"></i>
+                        </div>
+
+                        <div>
+                            <div class="text-secondary small fw-semibold">
+                                Menunggu Verifikasi
+                            </div>
+
+                            <h3 class="fw-bold mb-0 text-warning-emphasis">
+                                {{ number_format($pendingVerification) }}
+                            </h3>
+
+                            <div class="small text-primary mt-1">
+                                Lihat pengajuan
+                                <i class="bi bi-arrow-right"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
 
         <!-- Card 1: Total HAKI -->
         <div class="col-md-4">

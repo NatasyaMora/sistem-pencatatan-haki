@@ -75,13 +75,28 @@ class PublicDashboardController extends Controller
             ->take(8)
             ->values();
 
+        // Statistik HAKI berdasarkan jenis HAKI.
+        $jenisHakiStats = JenisHaki::query()
+            ->where('status', 'aktif')
+            ->withCount([
+                'hakis as total_haki' => function (Builder $query) {
+                    $this->filterHakiPublikAktif($query);
+                },
+            ])
+            ->orderBy('nama')
+            ->get()
+            ->filter(fn ($jenis) => $jenis->total_haki > 0)
+            ->sortByDesc('total_haki')
+            ->values();
+
         return view('public.dashboard', compact(
             'totalHakiAktif',
             'totalJenisHaki',
             'totalFakultas',
             'totalJurusan',
             'facultyStats',
-            'studyProgramStats'
+            'studyProgramStats',
+            'jenisHakiStats'
         ));
     }
 }

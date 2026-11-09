@@ -506,4 +506,110 @@ class HakiStatusAndPublicationTest extends TestCase
         $this->assertEquals('Dokumen tidak lengkap. Ditolak.', $renewal->catatan_admin);
         $this->assertNotNull($renewal->diproses_pada);
     }
+
+    /**
+     * 14. Dashboard publik menampilkan statistik HAKI berdasarkan jenis dengan benar.
+     */
+    public function test_14_public_dashboard_displays_jenis_haki_distribution_correctly(): void
+    {
+        $user = User::where('role', 'user')->first();
+        $tomorrow = now('Asia/Jakarta')->addDays(30)->toDateString();
+        $yesterday = now('Asia/Jakarta')->subDay()->toDateString();
+
+        $paten = JenisHaki::firstOrCreate(
+            ['nama' => 'Paten'],
+            ['status' => 'aktif']
+        );
+
+        // 2 HAKI Hak Cipta valid
+        Haki::create([
+            'user_id' => $user->id,
+            'jenis_haki_id' => $this->jenisHaki->id,
+            'faculty_id' => $this->faculty->id,
+            'study_program_id' => $this->studyProgram->id,
+            'judul_haki' => 'Karya Hak Cipta 1',
+            'jenis_haki' => $this->jenisHaki->nama,
+            'nomor_sertifikat' => 'CERT-HC-001',
+            'tanggal_terbit' => '2025-01-01',
+            'tanggal_kadaluarsa' => $tomorrow,
+            'tahun' => 2025,
+            'file_sertifikat' => 'certificates/hc1.pdf',
+            'status' => 'aktif',
+            'is_public' => true,
+        ]);
+
+        Haki::create([
+            'user_id' => $user->id,
+            'jenis_haki_id' => $this->jenisHaki->id,
+            'faculty_id' => $this->faculty->id,
+            'study_program_id' => $this->studyProgram->id,
+            'judul_haki' => 'Karya Hak Cipta 2',
+            'jenis_haki' => $this->jenisHaki->nama,
+            'nomor_sertifikat' => 'CERT-HC-002',
+            'tanggal_terbit' => '2025-01-01',
+            'tanggal_kadaluarsa' => $tomorrow,
+            'tahun' => 2025,
+            'file_sertifikat' => 'certificates/hc2.pdf',
+            'status' => 'aktif',
+            'is_public' => true,
+        ]);
+
+        // 1 HAKI Hak Cipta kedaluwarsa (tidak boleh dihitung)
+        Haki::create([
+            'user_id' => $user->id,
+            'jenis_haki_id' => $this->jenisHaki->id,
+            'faculty_id' => $this->faculty->id,
+            'study_program_id' => $this->studyProgram->id,
+            'judul_haki' => 'Karya Hak Cipta Kedaluwarsa',
+            'jenis_haki' => $this->jenisHaki->nama,
+            'nomor_sertifikat' => 'CERT-HC-EXP',
+            'tanggal_terbit' => '2024-01-01',
+            'tanggal_kadaluarsa' => $yesterday,
+            'tahun' => 2024,
+            'file_sertifikat' => 'certificates/hcexp.pdf',
+            'status' => 'nonaktif',
+            'is_public' => false,
+        ]);
+
+        // 1 HAKI Paten valid
+        Haki::create([
+            'user_id' => $user->id,
+            'jenis_haki_id' => $paten->id,
+            'faculty_id' => $this->faculty->id,
+            'study_program_id' => $this->studyProgram->id,
+            'judul_haki' => 'Karya Paten 1',
+            'jenis_haki' => $paten->nama,
+            'nomor_sertifikat' => 'CERT-PAT-001',
+            'tanggal_terbit' => '2025-01-01',
+            'tanggal_kadaluarsa' => $tomorrow,
+            'tahun' => 2025,
+            'file_sertifikat' => 'certificates/pat1.pdf',
+            'status' => 'aktif',
+            'is_public' => true,
+        ]);
+
+        $response = $this->get(route('public.dashboard'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Statistik HAKI berdasarkan Jenis');
+        $response->assertSee('id="jenisHakiChart"', false);
+        $response->assertViewHas('jenisHakiStats', function ($stats) {
+            $hc = $stats->firstWhere('nama', 'Hak Cipta');
+            $pat = $stats->firstWhere('nama', 'Paten');
+
+            return $hc && $hc->total_haki === 2 && $pat && $pat->total_haki === 1;
+        });
+    }
+
+    /**
+     * 15. Dashboard publik menampilkan pesan kosong jika belum ada data jenis HAKI yang memenuhi syarat.
+     */
+    public function test_15_public_dashboard_displays_empty_state_when_no_eligible_jenis_haki(): void
+    {
+        $response = $this->get(route('public.dashboard'));
+
+        $response->assertStatus(200);
+        $response->assertSee('Belum ada data statistik jenis HAKI.');
+        $response->assertDontSee('id="jenisHakiChart"', false);
+    }
 }

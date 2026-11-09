@@ -22,10 +22,10 @@ class AdminDashboardController extends Controller
         // 1. Total seluruh HAKI
         $totalHaki = Haki::count();
 
-        // 2. Total HAKI dipublikasikan (is_public = true)
+        // 2. Total HAKI dipublikasikan
         $totalPublic = Haki::where('is_public', true)->count();
 
-        // 3. Total HAKI belum dipublikasikan (is_public = false)
+        // 3. Total HAKI belum dipublikasikan
         $totalNonPublic = Haki::where('is_public', false)->count();
 
         // 4. Total mahasiswa yang memiliki HAKI
@@ -38,10 +38,16 @@ class AdminDashboardController extends Controller
             ->whereHas('hakis')
             ->count();
 
-        // 6. Ringkasan jumlah HAKI berdasarkan jenis_haki
+        // 6. Ringkasan jumlah HAKI berdasarkan jenis
         $jenisStats = Haki::selectRaw('jenis_haki, count(*) as total')
             ->groupBy('jenis_haki')
             ->pluck('total', 'jenis_haki');
+
+        // 7. Total HAKI yang menunggu verifikasi Admin
+        $pendingVerification = Haki::where(
+            'verification_status',
+            'menunggu'
+        )->count();
 
         return view('admin.dashboard', compact(
             'admin',
@@ -50,7 +56,8 @@ class AdminDashboardController extends Controller
             'totalNonPublic',
             'totalMahasiswaPemilik',
             'totalDosenPemilik',
-            'jenisStats'
+            'jenisStats',
+            'pendingVerification'
         ));
     }
 }
