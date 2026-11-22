@@ -129,7 +129,7 @@
             <ul class="navbar-nav me-auto">
                 <li class="nav-item">
                     <a class="nav-link text-secondary" href="{{ url('/') }}">
-                        Dashboard Publik
+                        Halaman Utama
                     </a>
                 </li>
 

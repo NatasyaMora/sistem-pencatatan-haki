@@ -99,7 +99,7 @@
                 <ul class="navbar-nav me-auto">
                     <li class="nav-item">
                         <a class="nav-link text-secondary" href="{{ url('/') }}">
-                            Dashboard Publik
+                            Halaman Utama
                         </a>
                     </li>
 
@@ -180,7 +180,19 @@
 
                         <span>
                             <i class="bi bi-envelope me-1"></i>
-                            {{ $user->email }}
+                            @php
+                                $displayEmail = trim((string) ($user->email ?? ''));
+
+                                if (
+                                    $displayEmail === '' ||
+                                    $displayEmail === '-' ||
+                                    str_ends_with(strtolower($displayEmail), '@hakiku.invalid')
+                                ) {
+                                    $displayEmail = '-';
+                                }
+                            @endphp
+
+                            {{ $displayEmail }}
                         </span>
                     </p>
                 </div>

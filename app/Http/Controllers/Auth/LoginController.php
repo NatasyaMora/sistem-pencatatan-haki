@@ -23,7 +23,8 @@ class LoginController extends Controller
     }
 
     /**
-     * Autentikasi Admin secara lokal dan mahasiswa/dosen melalui Bridge API.
+     * Login Admin menggunakan database lokal.
+     * Login mahasiswa dan dosen menggunakan Bridge API v2.
      */
     public function login(Request $request): RedirectResponse
     {
@@ -40,8 +41,7 @@ class LoginController extends Controller
         $remember = $request->boolean('remember');
 
         /*
-         * 1. Login Admin tetap menggunakan database lokal HAKIKU.
-         * Kredensial Admin tidak dikirim ke API kampus.
+         * 1. LOGIN ADMIN LOKAL
          */
         $localAdmin = User::query()
             ->where('email', $identifier)
@@ -64,7 +64,7 @@ class LoginController extends Controller
         }
 
         /*
-         * 2. Login mahasiswa/dosen melalui Bridge API.
+         * 2. PERSIAPAN BRIDGE API
          */
         $baseUrl = rtrim(
             (string) config('services.bridge.base_url'),
@@ -75,12 +75,18 @@ class LoginController extends Controller
 
         if ($baseUrl === '') {
             return back()->withErrors([
-                'username' => 'Konfigurasi API kampus belum tersedia.',
+                'username' => 'Konfigurasi API kampus belum tersedia. Hubungi Admin HAKIKU.',
             ])->onlyInput('username');
         }
 
+        /*
+         * 3. LOGIN MAHASISWA / DOSEN
+         *
+         * POST /api/v2/portal/login
+         * Request menggunakan JSON.
+         */
         try {
-            $loginResponse = Http::asForm()
+            $loginResponse = Http::asJson()
                 ->acceptJson()
                 ->timeout($timeout)
                 ->post($baseUrl . '/api/v2/portal/login', [
@@ -89,11 +95,12 @@ class LoginController extends Controller
                 ]);
         } catch (ConnectionException $exception) {
             return back()->withErrors([
-                'username' => 'API kampus tidak dapat dihubungi. Periksa koneksi internet dan alamat API.',
+                'username' => 'Tidak dapat menghubungi API kampus. Periksa koneksi internet.',
             ])->onlyInput('username');
         }
 
         $loginJson = $loginResponse->json();
+
         $loginData = is_array($loginJson)
             ? ($loginJson['data'] ?? null)
             : null;
@@ -102,6 +109,9 @@ class LoginController extends Controller
             ? ($loginData['token'] ?? null)
             : null;
 
+        /*
+         * Validasi respons login.
+         */
         if (
             !$loginResponse->successful() ||
             !is_array($loginJson) ||
@@ -110,12 +120,12 @@ class LoginController extends Controller
             !is_string($token) ||
             trim($token) === ''
         ) {
-            if ($loginResponse->status() === 404) {
-                $message = 'Endpoint login API kampus tidak ditemukan. Periksa konfigurasi API dengan Pustikom.';
+            if (in_array($loginResponse->status(), [401, 404], true)) {
+                $message = 'NIM/NIP atau password Portal Akademik salah, atau akun tidak ditemukan.';
             } elseif ($loginResponse->serverError()) {
                 $message = 'Layanan API kampus sedang bermasalah. Silakan coba kembali nanti.';
             } else {
-                $message = 'Login gagal. Periksa NIM/NIP/NIK dan password Portal Akademik.';
+                $message = 'Login gagal. Periksa kembali data akun yang dimasukkan.';
             }
 
             return back()->withErrors([
@@ -124,8 +134,7 @@ class LoginController extends Controller
         }
 
         /*
-         * 3. HAKIKU menerima role mahasiswa dan dosen.
-         * Role Admin tetap dikelola secara lokal.
+         * 4. VALIDASI ROLE
          */
         $apiRole = strtolower(trim(
             (string) ($loginData['role'] ?? '')
@@ -135,12 +144,15 @@ class LoginController extends Controller
             $this->revokeBridgeToken($token);
 
             return back()->withErrors([
-                'username' => 'Jenis akun dari API kampus tidak didukung oleh HAKIKU.',
+                'username' => 'Jenis akun tidak didukung oleh HAKIKU.',
             ])->onlyInput('username');
         }
 
         /*
-         * 4. Ambil profil menggunakan token API.
+         * 5. MENGAMBIL PROFIL PENGGUNA
+         *
+         * GET /api/v2/profil
+         * Menggunakan Bearer Token.
          */
         try {
             $profileResponse = Http::withToken($token)
@@ -151,11 +163,12 @@ class LoginController extends Controller
             $this->revokeBridgeToken($token);
 
             return back()->withErrors([
-                'username' => 'Login API berhasil, tetapi profil kampus tidak dapat dihubungi. Silakan coba lagi.',
+                'username' => 'Login berhasil, tetapi profil kampus tidak dapat dihubungi. Silakan coba lagi.',
             ])->onlyInput('username');
         }
 
         $profileJson = $profileResponse->json();
+
         $profileData = is_array($profileJson)
             ? ($profileJson['data'] ?? null)
             : null;
@@ -174,25 +187,40 @@ class LoginController extends Controller
         }
 
         /*
-         * 5. Petakan identitas dari profil API.
+         * 6. MENGAMBIL IDENTITAS BERDASARKAN ROLE
+         *
+         * Mahasiswa menggunakan NIM.
+         * Dosen menggunakan NIP.
          */
-        $identityNumber = null;
-
-        foreach (['nim', 'nip', 'nik'] as $field) {
-            $value = trim((string) ($profileData[$field] ?? ''));
-
-            if ($value !== '') {
-                $identityNumber = $value;
-                break;
-            }
-        }
-
-        if (!$identityNumber) {
+        if ($apiRole === 'mahasiswa') {
             $identityNumber = trim(
-                (string) ($loginData['username'] ?? $identifier)
+                (string) ($profileData['nim'] ?? '')
+            );
+        } else {
+            $identityNumber = trim(
+                (string) ($profileData['nip'] ?? '')
             );
         }
 
+        $apiUsername = trim(
+            (string) ($loginData['username'] ?? '')
+        );
+
+        if (
+            $identityNumber === '' ||
+            ($apiUsername !== '' && $identityNumber !== $apiUsername) ||
+            $identityNumber !== $identifier
+        ) {
+            $this->revokeBridgeToken($token);
+
+            return back()->withErrors([
+                'username' => 'Identitas dari profil tidak sesuai dengan akun yang digunakan untuk login.',
+            ])->onlyInput('username');
+        }
+
+        /*
+         * 7. MENGAMBIL NAMA PENGGUNA
+         */
         $name = trim((string) (
             $profileData['nama']
             ?? $loginData['nama']
@@ -204,36 +232,7 @@ class LoginController extends Controller
         }
 
         /*
-         * Email dibutuhkan karena kolom users.email wajib dan unik.
-         * Prioritaskan email kampus, lalu email alternatif.
-         */
-        $email = null;
-
-        foreach ([
-            $profileData['email_kampus'] ?? null,
-            $profileData['email'] ?? null,
-        ] as $emailCandidate) {
-            if (
-                is_string($emailCandidate) &&
-                filter_var(trim($emailCandidate), FILTER_VALIDATE_EMAIL)
-            ) {
-                $email = strtolower(trim($emailCandidate));
-                break;
-            }
-        }
-
-        if (!$email) {
-            $this->revokeBridgeToken($token);
-
-            return back()->withErrors([
-                'username' => 'Profil kampus tidak menyediakan email yang valid. Hubungi Admin HAKIKU untuk pemeriksaan data.',
-            ])->onlyInput('username');
-        }
-
-        /*
-         * 6. Cocokkan pengguna dengan database HAKIKU.
-         * Jangan menghubungkan akun berdasarkan email saja jika
-         * identitasnya berbeda, karena dapat memindahkan kepemilikan HAKI.
+         * 8. MENCARI AKUN LOKAL BERDASARKAN NIM/NIP
          */
         $user = User::query()
             ->where('identity_number', $identityNumber)
@@ -243,26 +242,92 @@ class LoginController extends Controller
             $this->revokeBridgeToken($token);
 
             return back()->withErrors([
-                'username' => 'Identitas tersebut terhubung dengan akun Admin lokal dan tidak dapat dipakai untuk login melalui API.',
-            ])->onlyInput('username');
-        }
-
-        $emailOwner = User::query()
-            ->where('email', $email)
-            ->first();
-
-        if ($emailOwner && (!$user || $emailOwner->id !== $user->id)) {
-            $this->revokeBridgeToken($token);
-
-            return back()->withErrors([
-                'username' => 'Email kampus sudah terhubung dengan akun HAKIKU lain. Hubungi Admin untuk mencocokkan identitas.',
+                'username' => 'Identitas tersebut terhubung dengan akun Admin lokal dan tidak dapat digunakan untuk login melalui API.',
             ])->onlyInput('username');
         }
 
         /*
-         * 7. Buat atau perbarui akun lokal.
-         * Password acak hanya untuk kebutuhan kolom lokal.
-         * Password Portal Akademik tidak pernah disimpan.
+         * 9. MENENTUKAN EMAIL
+         *
+         * Prioritas:
+         * 1. Email kampus yang valid.
+         * 2. Email dari profil yang valid.
+         * 3. Email lokal yang sudah dimiliki akun.
+         * 4. Email internal dengan domain .invalid.
+         *
+         * Domain .invalid digunakan agar alamat internal
+         * tidak dianggap sebagai alamat email sungguhan.
+         */
+        $email = null;
+
+        $emailCandidates = [
+            $profileData['email_kampus'] ?? null,
+            $profileData['email'] ?? null,
+        ];
+
+        foreach ($emailCandidates as $emailCandidate) {
+            if (!is_string($emailCandidate)) {
+                continue;
+            }
+
+            $candidate = trim($emailCandidate);
+
+            if (
+                $candidate !== '' &&
+                $candidate !== '-' &&
+                filter_var($candidate, FILTER_VALIDATE_EMAIL)
+            ) {
+                $email = strtolower($candidate);
+                break;
+            }
+        }
+
+        /*
+         * Jika API tidak menyediakan email valid,
+         * pertahankan email akun lokal yang sudah ada.
+         */
+        if (!$email && $user) {
+            $existingEmail = trim((string) $user->email);
+
+            if (
+                $existingEmail !== '' &&
+                filter_var($existingEmail, FILTER_VALIDATE_EMAIL)
+            ) {
+                $email = strtolower($existingEmail);
+            }
+        }
+
+        /*
+         * Jika akun baru tidak memiliki email,
+         * buat email internal yang unik dan konsisten.
+         */
+        if (!$email) {
+            $identityHash = hash('sha256', $identityNumber);
+
+            $email = 'bridge-' . $apiRole . '-'
+                . $identityHash . '@hakiku.invalid';
+        }
+
+        /*
+         * 10. VALIDASI KEPEMILIKAN EMAIL
+         */
+        $emailOwner = User::query()
+            ->where('email', $email)
+            ->first();
+
+        if (
+            $emailOwner &&
+            (!$user || $emailOwner->id !== $user->id)
+        ) {
+            $this->revokeBridgeToken($token);
+
+            return back()->withErrors([
+                'username' => 'Email tersebut sudah terhubung dengan akun HAKIKU lain. Hubungi Admin untuk pemeriksaan.',
+            ])->onlyInput('username');
+        }
+
+        /*
+         * 11. MEMBUAT ATAU MEMPERBARUI AKUN LOKAL
          */
         if (!$user) {
             $user = new User();
@@ -274,21 +339,29 @@ class LoginController extends Controller
         $user->identity_number = $identityNumber;
         $user->user_type = ucfirst($apiRole);
         $user->role = 'user';
+
         $user->save();
 
         /*
-         * 8. Buat session Laravel dan simpan token di session server.
+         * 12. MEMBUAT SESSION HAKIKU
          */
         Auth::login($user, $remember);
 
         $request->session()->regenerate();
-        $request->session()->put('bridge_api_token', $token);
+
+        /*
+         * Token API disimpan di session server.
+         */
+        $request->session()->put(
+            'bridge_api_token',
+            $token
+        );
 
         return redirect('/my-haki');
     }
 
     /**
-     * Logout lokal sekaligus mencoba logout dari Bridge API.
+     * Logout lokal sekaligus mencoba mencabut token Bridge API.
      */
     public function logout(Request $request): RedirectResponse
     {
@@ -310,7 +383,10 @@ class LoginController extends Controller
     }
 
     /**
-     * Mencoba mencabut token API tanpa menggagalkan logout lokal.
+     * Mencoba mencabut token API.
+     *
+     * Kegagalan logout API tidak boleh menghalangi
+     * proses logout lokal HAKIKU.
      */
     private function revokeBridgeToken(string $token): void
     {
@@ -329,7 +405,7 @@ class LoginController extends Controller
                 ->timeout(5)
                 ->post($baseUrl . '/api/v2/logout');
         } catch (\Throwable $exception) {
-            // Logout lokal tetap dilanjutkan meskipun API tidak tersedia.
+            // Logout lokal tetap dilanjutkan.
         }
     }
 }
