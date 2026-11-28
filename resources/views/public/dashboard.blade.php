@@ -453,45 +453,129 @@
             font-size: 0.8rem;
         }
 
+        .navbar-login {
+            min-width: 104px;
+        }
+
         /* RESPONSIVE */
         @media (max-width: 767px) {
+            .navbar-custom .container {
+                padding-top: 8px;
+                padding-bottom: 8px;
+            }
+
+            .brand-logo {
+                font-size: 1.35rem;
+            }
+
+            .brand-name {
+                font-size: 1.05rem;
+            }
+
+            .navbar-login {
+                min-width: 0;
+                padding: 8px 17px;
+                font-size: 0.82rem;
+            }
+
             .hero-section {
-                padding: 24px 20px;
-                text-align: center;
-                flex-direction: column;
+                padding: 17px 14px;
+                text-align: left;
+                flex-direction: row;
+                gap: 12px;
+                min-height: 0;
+                border-radius: 16px;
             }
 
             .campus-brand {
-                width: 100%;
-                min-width: 0;
-                height: 115px;
-                border-right: none;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.5);
-                padding: 0 0 15px;
-                margin-bottom: 18px;
+                width: 76px;
+                min-width: 76px;
+                height: auto;
+                align-self: stretch;
+                border-right: 1px solid rgba(255, 255, 255, 0.5);
+                border-bottom: none;
+                padding: 0 10px 0 0;
+                margin: 0;
             }
 
             .campus-brand img {
-                height: 105px;
+                width: 100%;
+                height: auto;
+                max-height: 76px;
             }
 
             .hero-content {
+                flex: 1;
+                min-width: 0;
                 padding: 0;
             }
 
+            .hero-content h1 {
+                font-size: 0.92rem;
+                line-height: 1.35;
+                margin-bottom: 6px;
+            }
+
+            .hero-content p {
+                font-size: 0.68rem;
+                line-height: 1.45;
+            }
+
+            /* Kartu statistik: dua kolom pada layar HP */
+            .stat-card {
+                padding: 13px 11px;
+                border-radius: 15px;
+                min-height: 112px;
+                display: flex;
+                align-items: center;
+            }
+
+            .stat-card > .d-flex {
+                width: 100%;
+                gap: 9px !important;
+                align-items: center;
+            }
+
             .stat-icon {
-                width: 60px;
-                height: 60px;
-                min-width: 60px;
-                font-size: 1.6rem;
+                width: 42px;
+                height: 42px;
+                min-width: 42px;
+                font-size: 1.15rem;
+            }
+
+            .stat-label {
+                font-size: 0.72rem;
+                line-height: 1.35;
+                margin-bottom: 3px;
+                overflow-wrap: anywhere;
             }
 
             .stat-value {
-                font-size: 1.7rem;
+                font-size: 1.45rem;
+                line-height: 1.15;
             }
 
             .legend-item {
                 font-size: 0.75rem;
+            }
+
+            .chart-card {
+                padding: 17px 14px;
+            }
+
+            .section-title {
+                font-size: 1rem;
+                gap: 9px;
+                margin-bottom: 17px;
+            }
+
+            .section-title i {
+                font-size: 1.45rem;
+            }
+
+            .info-card {
+                min-height: 155px;
+                padding: 17px;
             }
 
             .info-card-content {
@@ -500,6 +584,57 @@
 
             .info-decoration {
                 opacity: 0.5;
+            }
+
+            footer {
+                padding-left: 16px;
+                padding-right: 16px;
+                line-height: 1.6;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .hero-section {
+                padding: 14px 11px;
+                gap: 9px;
+            }
+
+            .campus-brand {
+                width: 66px;
+                min-width: 66px;
+                padding-right: 8px;
+            }
+
+            .hero-content h1 {
+                font-size: 0.84rem;
+            }
+
+            .hero-content p {
+                font-size: 0.63rem;
+            }
+
+            .stat-card {
+                padding: 11px 9px;
+                min-height: 104px;
+            }
+
+            .stat-card > .d-flex {
+                gap: 7px !important;
+            }
+
+            .stat-icon {
+                width: 36px;
+                height: 36px;
+                min-width: 36px;
+                font-size: 1rem;
+            }
+
+            .stat-label {
+                font-size: 0.66rem;
+            }
+
+            .stat-value {
+                font-size: 1.3rem;
             }
         }
     </style>
@@ -518,48 +653,35 @@
 
             <div class="navbar-divider d-none d-md-block"></div>
 
-            <button class="navbar-toggler border-0" type="button"
-                data-bs-toggle="collapse" data-bs-target="#navbarMenu"
-                aria-label="Buka navigasi">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-
-            <div class="collapse navbar-collapse" id="navbarMenu">
-
-                <span class="navbar-label d-md-none mt-3 mb-2">
-                    Dashboard Publik
-                </span>
-
-                <div class="ms-auto d-flex flex-column flex-lg-row align-items-stretch align-items-lg-center gap-2 mt-3 mt-lg-0">
-
-                    @auth
-                        @if (auth()->user()->isAdmin())
-                            <a href="{{ url('/admin/dashboard') }}" class="btn btn-login">
-                                <i class="bi bi-speedometer2 me-1"></i>
-                                Dashboard Admin
-                            </a>
-                        @else
-                            <a href="{{ url('/my-haki') }}" class="btn btn-login">
-                                <i class="bi bi-folder-check me-1"></i>
-                                HAKI Saya
-                            </a>
-                        @endif
-
-                        <form action="{{ route('logout') }}" method="POST">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-danger rounded-pill px-4 w-100">
-                                <i class="bi bi-box-arrow-right me-1"></i>
-                                Logout
-                            </button>
-                        </form>
-                    @else
-                        <a href="{{ route('login') }}" class="btn btn-login">
-                            <i class="bi bi-box-arrow-in-right me-1"></i>
-                            Login
+            <div class="ms-auto d-flex align-items-center gap-2">
+                @auth
+                    @if (auth()->user()->isAdmin())
+                        <a href="{{ url('/admin/dashboard') }}" class="btn btn-login">
+                            <i class="bi bi-speedometer2 me-1"></i>
+                            <span class="d-none d-sm-inline">Dashboard Admin</span>
+                            <span class="d-sm-none">Admin</span>
                         </a>
-                    @endauth
+                    @else
+                        <a href="{{ url('/my-haki') }}" class="btn btn-login">
+                            <i class="bi bi-folder-check me-1"></i>
+                            <span class="d-none d-sm-inline">HAKI Saya</span>
+                            <span class="d-sm-none">HAKI Saya</span>
+                        </a>
+                    @endif
 
-                </div>
+                    <form action="{{ route('logout') }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn btn-outline-danger rounded-pill px-3">
+                            <i class="bi bi-box-arrow-right me-1"></i>
+                            <span class="d-none d-sm-inline">Logout</span>
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="btn btn-login navbar-login">
+                        <i class="bi bi-box-arrow-in-right me-1"></i>
+                        Login
+                    </a>
+                @endauth
             </div>
         </div>
     </nav>
@@ -600,7 +722,7 @@
         <section class="row g-3 mb-4">
 
             <!-- TOTAL DATA HAKI -->
-            <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-6 col-xl-3">
 
                 <a
                     href="{{ route('public.haki.index') }}"
@@ -631,7 +753,7 @@
             </div>
 
             <!-- JENIS HAKI -->
-            <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-6 col-xl-3">
 
                 <a
                     href="{{ route('public.haki.index', ['focus' => 'jenis_haki_id']) }}"
@@ -662,7 +784,7 @@
             </div>
 
             <!-- FAKULTAS -->
-            <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-6 col-xl-3">
 
                 <a
                     href="{{ route('public.haki.index', ['focus' => 'faculty_id']) }}"
@@ -693,7 +815,7 @@
             </div>
 
             <!-- JURUSAN -->
-            <div class="col-12 col-sm-6 col-xl-3">
+            <div class="col-6 col-xl-3">
 
                 <a
                     href="{{ route('public.haki.index', ['focus' => 'study_program_id']) }}"
